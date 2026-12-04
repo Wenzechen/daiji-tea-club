@@ -103,74 +103,87 @@ function settings(){for(const[id,k]of[["t","t"],["p","p"],["m","m"]])for(const b
  for(let i=0,y=0;y<TH;y++)for(let x=0;x<TW;x++,i++){const d=field(x,y,150,140)*k,j=i*4;
   a[j]=255*mix(1,mul[0],d);a[j+1]=255*mix(1,mul[1],d);a[j+2]=255*mix(1,mul[2],d);a[j+3]=255}
  pctx.putImageData(img,0,0)}
-let label="",fps=0,delegate="";
-function showCap(){$("cap").textContent=label+(fps?`　${Math.round(fps)} fps・${delegate}`:"")}
+let label="",fps=0,delegate="",every=1;
+function showCap(){$("cap").textContent=label+(fps?`　${Math.round(fps)} fps・${delegate}${every>1?"・每"+every+"幀辨識":""}`:"")}
 settings();
 
 // ---- 相機與分割 ----
 let seg,stream,facing="user",box=null,lastTs=-1,running=false;
+let vision;
+const opts=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",outputCategoryMask:true,outputConfidenceMasks:false});
+async function makeSeg(d){seg=await ImageSegmenter.createFromOptions(vision,opts(d));delegate=d}
 async function init(){msg("正在下載辨識模型…");
- const vision=await FilesetResolver.forVisionTasks(WASM);
- const opts=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",outputCategoryMask:true,outputConfidenceMasks:false});
- const forceCPU=new URLSearchParams(location.search).has("cpu");
- try{if(forceCPU)throw 0;seg=await ImageSegmenter.createFromOptions(vision,opts("GPU"));delegate="GPU"}catch(e){seg=await ImageSegmenter.createFromOptions(vision,opts("CPU"));delegate="CPU"}
+ vision=await FilesetResolver.forVisionTasks(WASM);
+ let wantCPU=new URLSearchParams(location.search).has("cpu");try{if(localStorage.getItem("daiji-ar-cpu")==="1")wantCPU=true}catch(e){}
+ try{if(wantCPU)throw 0;await makeSeg("GPU")}catch(e){await makeSeg("CPU")}
  msg("")}
 async function camera(){if(stream)stream.getTracks().forEach(t=>t.stop());
  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:640},height:{ideal:480}},audio:false});
  vid.srcObject=stream;await vid.play();cv.classList.toggle("mirror",facing==="user")}
 
-// 遮罩畫布（縮小處理）、影像取樣畫布、明暗畫布、疊色畫布
+// 遮罩畫布（縮小處理）、模型輸入畫布、影像取樣畫布、明暗畫布、疊色畫布
 const mcv=document.createElement("canvas"),mctx=mcv.getContext("2d");
+const icv=document.createElement("canvas"),ictx=icv.getContext("2d");
 const vcv=document.createElement("canvas"),vctx=vcv.getContext("2d",{willReadFrequently:true});
 const scv=document.createElement("canvas"),sctx=scv.getContext("2d");
 const ocv=document.createElement("canvas"),octx=ocv.getContext("2d");
 const canFilter="filter" in sctx;
-let lastT=0,prev=null,miss=0,gain=3;
+let lastT=0,prev=null,miss=0,gain=3,fno=0,segMs=0,bad=0,switching=false,haveOverlay=false;
+
+function analyse(res,W,H){const cm=res.categoryMask;if(!cm)return;
+ const mw=cm.width,mh=cm.height,cat=cm.getAsUint8Array();
+ const st=Math.max(1,Math.ceil(mw/160)),sw=Math.floor(mw/st),sh=Math.floor(mh/st),N=sw*sh;
+ if(mcv.width!==sw||!prev||prev.length!==N){mcv.width=sw;mcv.height=sh;vcv.width=sw;vcv.height=sh;prev=new Float32Array(N)}
+ const on=new Uint8Array(N);let nOn=0;
+ for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const i=y*sw+x;prev[i]=mix(prev[i],cat[(y*st)*mw+x*st]===CLOTHES?1:0,.5);if(prev[i]>.5){on[i]=1;nOn++}}
+ cm.close();
+ // 開運算去掉細條狀雜訊
+ const er=new Uint8Array(N),op=new Uint8Array(N);
+ for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;er[i]=on[i]&on[i-1]&on[i+1]&on[i-sw]&on[i+sw]}
+ for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;op[i]=er[i]|er[i-1]|er[i+1]|er[i-sw]|er[i+sw]}
+ vctx.drawImage(vid,0,0,sw,sh);const px=vctx.getImageData(0,0,sw,sh).data;
+ const md=mctx.createImageData(sw,sh),a=md.data,colN=new Uint32Array(sw),rowN=new Uint32Array(sh);let n=0,lum=0;
+ for(let i=0;i<N;i++)if(op[i]){a[i*4+3]=Math.min(1,prev[i]*1.15)*255;colN[i%sw]++;rowN[(i/sw)|0]++;n++;lum+=.299*px[i*4]+.587*px[i*4+1]+.114*px[i*4+2]}
+ mctx.putImageData(md,0,0);
+ // GPU 遮罩異常偵測：被開運算清掉的比例長期偏高 → 改用 CPU
+ if(delegate==="GPU"&&nOn>N*.01){bad=(nOn-n)/nOn>.3?bad+1:Math.max(0,bad-1);if(bad>30&&!switching)toCPU()}
+ const q=(arr,p)=>{let acc=0;const t=n*p;for(let i=0;i<arr.length;i++){acc+=arr[i];if(acc>=t)return i}return arr.length-1};
+ if(n>N*.02){gain=mix(gain,Math.min(6,Math.max(1,215/Math.max(8,lum/n))),.2);
+  const fx=W/sw,fy=H/sh,nb={x0:q(colN,.05)*fx,x1:(q(colN,.95)+1)*fx,y0:q(rowN,.05)*fy,y1:(q(rowN,.95)+1)*fy};
+  if(!box)box=nb;else{const tol=.06*Math.max(W,H);for(const k of["x0","y0","x1","y1"]){const dlt=nb[k]-box[k];if(Math.abs(dlt)>tol*.3)box[k]+=dlt*.15}}
+  miss=0}else if(++miss>8)box=null;
+ haveOverlay=!!box;if(!box)return;
+ // 虛擬白 T：白布 → 茶染花紋 → 乘上提亮後的灰階明暗 → 只留衣服範圍
+ const bw=box.x1-box.x0,bh=box.y1-box.y0;
+ octx.globalCompositeOperation="source-over";octx.globalAlpha=1;octx.fillStyle="#f4f1ea";octx.fillRect(0,0,W,H);
+ octx.drawImage(pcv,box.x0-bw*.05,box.y0-bh*.05,bw*1.1,bh*1.1);
+ if(canFilter){sctx.filter=`grayscale(1) brightness(${gain.toFixed(2)}) contrast(.8)`;sctx.drawImage(vid,0,0,W,H);sctx.filter="none";
+  octx.globalCompositeOperation="multiply";octx.globalAlpha=.85;octx.drawImage(scv,0,0);octx.globalAlpha=1}
+ octx.globalCompositeOperation="destination-in";octx.imageSmoothingEnabled=true;octx.drawImage(mcv,0,0,W,H);
+ octx.globalCompositeOperation="source-over"}
+
+async function toCPU(){switching=true;msg("這支手機的 GPU 辨識結果有雜訊，已自動改用 CPU");
+ try{localStorage.setItem("daiji-ar-cpu","1")}catch(e){}
+ const old=seg;seg=null;try{old.close()}catch(e){}await makeSeg("CPU");prev=null;bad=0;switching=false;showCap()}
+
 function frame(now){if(!running)return;requestAnimationFrame(frame);
  if(vid.readyState<2||vid.currentTime===lastTs)return;lastTs=vid.currentTime;
  if(lastT){const dt=now-lastT;fps=fps?mix(fps,1000/dt,.1):1000/dt;if(Math.random()<.1)showCap()}lastT=now;
  const sc=Math.min(1,640/Math.max(vid.videoWidth,vid.videoHeight)),W=Math.round(vid.videoWidth*sc),H=Math.round(vid.videoHeight*sc);
- if(cv.width!==W){cv.width=W;cv.height=H;ocv.width=W;ocv.height=H;scv.width=W;scv.height=H}
+ if(cv.width!==W){cv.width=W;cv.height=H;ocv.width=W;ocv.height=H;scv.width=W;scv.height=H;
+  const is=256/Math.max(W,H);icv.width=Math.round(W*is);icv.height=Math.round(H*is)}
  ctx.globalCompositeOperation="source-over";ctx.drawImage(vid,0,0,W,H);
- seg.segmentForVideo(vid,now,res=>{
-  const cm=res.categoryMask;if(!cm)return;
-  const mw=cm.width,mh=cm.height,cat=cm.getAsUint8Array();
-  const st=Math.max(1,Math.ceil(mw/160)),sw=Math.floor(mw/st),sh=Math.floor(mh/st),N=sw*sh;
-  if(mcv.width!==sw||!prev||prev.length!==N){mcv.width=sw;mcv.height=sh;vcv.width=sw;vcv.height=sh;prev=new Float32Array(N)}
-  // 1) 類別遮罩取樣 + 與前一幀混合
-  const on=new Uint8Array(N);
-  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const i=y*sw+x;prev[i]=mix(prev[i],cat[(y*st)*mw+x*st]===CLOTHES?1:0,.5);on[i]=prev[i]>.5?1:0}
-  cm.close();
-  // 2) 開運算（先侵蝕再膨脹）去掉細條狀雜訊
-  const er=new Uint8Array(N),op=new Uint8Array(N);
-  for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;er[i]=on[i]&on[i-1]&on[i+1]&on[i-sw]&on[i+sw]}
-  for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;op[i]=er[i]|er[i-1]|er[i+1]|er[i-sw]|er[i+sw]}
-  // 3) 衣服的平均亮度（用來把皺摺明暗補回來）與範圍框
-  vctx.drawImage(vid,0,0,sw,sh);const px=vctx.getImageData(0,0,sw,sh).data;
-  const md=mctx.createImageData(sw,sh),a=md.data,colN=new Uint32Array(sw),rowN=new Uint32Array(sh);let n=0,lum=0;
-  for(let i=0;i<N;i++)if(op[i]){a[i*4+3]=Math.min(1,prev[i]*1.15)*255;const x=i%sw,y=(i/sw)|0;colN[x]++;rowN[y]++;n++;
-   lum+=.299*px[i*4]+.587*px[i*4+1]+.114*px[i*4+2]}
-  mctx.putImageData(md,0,0);
-  const q=(arr,p)=>{let acc=0;const t=n*p;for(let i=0;i<arr.length;i++){acc+=arr[i];if(acc>=t)return i}return arr.length-1};
-  if(n>N*.02){gain=mix(gain,Math.min(6,Math.max(1,215/Math.max(8,lum/n))),.2);
-   const fx=W/sw,fy=H/sh,nb={x0:q(colN,.05)*fx,x1:(q(colN,.95)+1)*fx,y0:q(rowN,.05)*fy,y1:(q(rowN,.95)+1)*fy};
-   if(!box)box=nb;else{const tol=.06*Math.max(W,H);for(const k of["x0","y0","x1","y1"]){const dlt=nb[k]-box[k];if(Math.abs(dlt)>tol*.3)box[k]+=dlt*.15}}
-   miss=0}else if(++miss>15)box=null;
-  if(!box)return;
-  // 4) 虛擬白 T：白布 → 茶染花紋 → 乘上提亮後的灰階明暗 → 只留衣服範圍
-  const bw=box.x1-box.x0,bh=box.y1-box.y0;
-  octx.globalCompositeOperation="source-over";octx.globalAlpha=1;octx.fillStyle="#f4f1ea";octx.fillRect(0,0,W,H);
-  octx.drawImage(pcv,box.x0-bw*.05,box.y0-bh*.05,bw*1.1,bh*1.1);
-  if(canFilter){sctx.filter=`grayscale(1) brightness(${gain.toFixed(2)}) contrast(.8)`;sctx.drawImage(vid,0,0,W,H);sctx.filter="none";
-   octx.globalCompositeOperation="multiply";octx.globalAlpha=.85;octx.drawImage(scv,0,0);octx.globalAlpha=1}
-  octx.globalCompositeOperation="destination-in";octx.imageSmoothingEnabled=true;octx.drawImage(mcv,0,0,W,H);
-  ctx.drawImage(ocv,0,0)})}
+ // 辨識頻率依實際耗時自動調整；中間的幀沿用上一次的遮罩
+ if(seg&&(fno++%every===0)){ictx.drawImage(vid,0,0,icv.width,icv.height);const t0=performance.now();
+  seg.segmentForVideo(icv,now,res=>analyse(res,W,H));
+  segMs=mix(segMs||0,performance.now()-t0,.2);every=Math.min(4,Math.max(1,Math.ceil(segMs/22)))}
+ if(haveOverlay)ctx.drawImage(ocv,0,0)}
 
 $("go").addEventListener("click",async()=>{
  if(!navigator.mediaDevices?.getUserMedia){msg("這個瀏覽器不支援相機，請用手機的 Chrome 或 Safari，並確認網址是 https 開頭");return}
  try{$("go").disabled=true;$("go").textContent="啟動中…";await init();await camera();$("start").remove();running=true;requestAnimationFrame(frame);msg("站遠一點，讓上半身入鏡")}
  catch(e){$("go").disabled=false;$("go").textContent="再試一次";msg(e.name==="NotAllowedError"?"需要允許使用相機才能試穿":"啟動失敗："+(e.message||e))}});
-$("flip").addEventListener("click",async()=>{facing=facing==="user"?"environment":"user";box=null;prev=null;try{await camera()}catch(e){msg("無法切換鏡頭")}});
+$("flip").addEventListener("click",async()=>{facing=facing==="user"?"environment":"user";box=null;prev=null;haveOverlay=false;try{await camera()}catch(e){msg("無法切換鏡頭")}});
 $("seed").addEventListener("click",()=>{S.s=1+Math.floor(Math.random()*1290);settings()});
 $("deep").addEventListener("click",()=>{S.d=S.d%5+1;settings()});
 $("lf").addEventListener("submit",e=>{e.preventDefault();const m=/^DJ-[TSB]([1-5])([NAF])([1-5])P([1-6])R([0-5])L?-\d{4}-([0-9A-Z]+)$/i.exec($("li").value.trim().toUpperCase());
