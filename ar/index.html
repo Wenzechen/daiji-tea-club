@@ -49,12 +49,12 @@ form input{flex:1;min-width:0;font:15px ui-monospace,Menlo,monospace;padding:8px
  <div class="chips" id="p"></div>
  <div class="chips" id="m"></div>
  <form id="lf"><input id="li" placeholder="輸入試染室設計編號" autocomplete="off"><button class="btn ghost" type="submit">套用</button></form>
- <div class="acts"><button class="btn ghost" id="seed" type="button">換紋理</button><button class="btn ghost" id="deep" type="button">深淺：中等</button><button class="btn" id="snap" type="button">拍照</button></div>
+ <div class="acts"><button class="btn ghost" id="seed" type="button">換紋理</button><button class="btn ghost" id="deep" type="button">深淺：中等</button><label class="btn ghost">照片<input type="file" id="file1" accept="image/*" hidden></label><button class="btn ghost" id="cam" type="button" hidden>相機</button><button class="btn" id="snap" type="button">拍照</button></div>
 </div>
 <div id="start">
  <div><h1>把茶穿上身</h1>
  <p>站在鏡頭前，畫面裡的衣服會即時換成戴記茶染。素面上衣效果最好，深色衣服也可以。第一次啟動需要下載約 16 MB 的辨識模型，影像只在你的手機上處理，不會上傳。</p>
- <button class="btn" id="go" type="button">開啟相機</button></div>
+ <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" id="go" type="button">開啟相機</button><label class="btn ghost">上傳照片<input type="file" id="file0" accept="image/*" hidden></label></div></div>
 </div>
 <dialog id="dlg"><img id="shot" alt="茶染試穿照片"><div class="row"><span>長按圖片即可儲存或分享</span><button class="btn" id="close" type="button">關閉</button></div></dialog>
 <video id="vid" playsinline muted style="display:none"></video>
@@ -102,8 +102,8 @@ function settings(){for(const[id,k]of[["t","t"],["p","p"],["m","m"]])for(const b
  const mul=c.map(v=>v/246),k=.55+.12*(S.d-1),img=pctx.createImageData(TW,TH),a=img.data;
  for(let i=0,y=0;y<TH;y++)for(let x=0;x<TW;x++,i++){const d=field(x,y,150,140)*k,j=i*4;
   a[j]=255*mix(1,mul[0],d);a[j+1]=255*mix(1,mul[1],d);a[j+2]=255*mix(1,mul[2],d);a[j+3]=255}
- pctx.putImageData(img,0,0)}
-let label="",fps=0,delegate="",every=1;
+ pctx.putImageData(img,0,0);if(photo)renderPhoto()}
+let label="",fps=0,delegate="",every=1,photo=null,mode="video";
 function showCap(){$("cap").textContent=label+(fps?`　${Math.round(fps)} fps・${delegate}${every>1?"・每"+every+"幀辨識":""}`:"")}
 settings();
 
@@ -130,18 +130,18 @@ const ocv=document.createElement("canvas"),octx=ocv.getContext("2d");
 const canFilter="filter" in sctx;
 let lastT=0,prev=null,miss=0,gain=3,fno=0,segMs=0,bad=0,switching=false,haveOverlay=false;
 
-function analyse(res,W,H){const cm=res.categoryMask;if(!cm)return;
+function analyse(res,W,H,srcEl=vid,still=false){const cm=res.categoryMask;if(!cm)return;
  const mw=cm.width,mh=cm.height,cat=cm.getAsUint8Array();
  const st=Math.max(1,Math.ceil(mw/160)),sw=Math.floor(mw/st),sh=Math.floor(mh/st),N=sw*sh;
  if(mcv.width!==sw||!prev||prev.length!==N){mcv.width=sw;mcv.height=sh;vcv.width=sw;vcv.height=sh;prev=new Float32Array(N)}
  const on=new Uint8Array(N);let nOn=0;
- for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const i=y*sw+x;prev[i]=mix(prev[i],cat[(y*st)*mw+x*st]===CLOTHES?1:0,.5);if(prev[i]>.5){on[i]=1;nOn++}}
+ for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const i=y*sw+x;prev[i]=mix(prev[i],cat[(y*st)*mw+x*st]===CLOTHES?1:0,still?1:.5);if(prev[i]>.5){on[i]=1;nOn++}}
  cm.close();
  // 開運算去掉細條狀雜訊
  const er=new Uint8Array(N),op=new Uint8Array(N);
  for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;er[i]=on[i]&on[i-1]&on[i+1]&on[i-sw]&on[i+sw]}
  for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;op[i]=er[i]|er[i-1]|er[i+1]|er[i-sw]|er[i+sw]}
- vctx.drawImage(vid,0,0,sw,sh);const px=vctx.getImageData(0,0,sw,sh).data;
+ vctx.drawImage(srcEl,0,0,sw,sh);const px=vctx.getImageData(0,0,sw,sh).data;
  const md=mctx.createImageData(sw,sh),a=md.data,colN=new Uint32Array(sw),rowN=new Uint32Array(sh);let n=0,lum=0;
  for(let i=0;i<N;i++)if(op[i]){a[i*4+3]=Math.min(1,prev[i]*1.15)*255;colN[i%sw]++;rowN[(i/sw)|0]++;n++;lum+=.299*px[i*4]+.587*px[i*4+1]+.114*px[i*4+2]}
  mctx.putImageData(md,0,0);
@@ -157,7 +157,7 @@ function analyse(res,W,H){const cm=res.categoryMask;if(!cm)return;
  const bw=box.x1-box.x0,bh=box.y1-box.y0;
  octx.globalCompositeOperation="source-over";octx.globalAlpha=1;octx.fillStyle="#f4f1ea";octx.fillRect(0,0,W,H);
  octx.drawImage(pcv,box.x0-bw*.05,box.y0-bh*.05,bw*1.1,bh*1.1);
- if(canFilter){sctx.filter=`grayscale(1) brightness(${gain.toFixed(2)}) contrast(.8)`;sctx.drawImage(vid,0,0,W,H);sctx.filter="none";
+ if(canFilter){sctx.filter=`grayscale(1) brightness(${gain.toFixed(2)}) contrast(.8)`;sctx.drawImage(srcEl,0,0,W,H);sctx.filter="none";
   octx.globalCompositeOperation="multiply";octx.globalAlpha=.85;octx.drawImage(scv,0,0);octx.globalAlpha=1}
  octx.globalCompositeOperation="destination-in";octx.imageSmoothingEnabled=true;octx.drawImage(mcv,0,0,W,H);
  octx.globalCompositeOperation="source-over"}
@@ -181,6 +181,24 @@ function frame(now){if(!running)return;requestAnimationFrame(frame);
   segMs=mix(segMs||0,performance.now()-t0,.2);every=Math.min(4,Math.max(1,Math.ceil(segMs/22)))}
  if(haveOverlay)ctx.drawImage(ocv,0,0)}
 
+// ---- 照片模式：同一個辨識模型，改用單張影像模式 ----
+async function setMode(m){if(seg&&mode!==m){await seg.setOptions({runningMode:m==="photo"?"IMAGE":"VIDEO"});mode=m}}
+function renderPhoto(){if(!photo||!seg)return;const W=cv.width,H=cv.height;box=null;prev=null;
+ ctx.globalCompositeOperation="source-over";ctx.drawImage(photo,0,0,W,H);
+ seg.segment(photo,res=>analyse(res,W,H,photo,true));
+ if(haveOverlay)ctx.drawImage(ocv,0,0);else msg("照片裡找不到衣服，請換一張上半身清楚入鏡的照片")}
+async function usePhoto(f){if(!f)return;
+ try{if(!seg){msg("正在下載辨識模型…");await init()}
+  const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
+  running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  const s=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight)),W=Math.round(img.naturalWidth*s),H=Math.round(img.naturalHeight*s);
+  cv.width=W;cv.height=H;ocv.width=W;ocv.height=H;scv.width=W;scv.height=H;cv.classList.remove("mirror");
+  photo=img;await setMode("photo");$("start")?.remove();$("cam").hidden=false;fps=0;showCap();renderPhoto()}
+ catch(e){msg("無法讀取這張照片："+((e&&e.message)||e))}}
+for(const id of["file0","file1"])$(id).addEventListener("change",e=>{usePhoto(e.target.files[0]);e.target.value=""});
+$("cam").addEventListener("click",async()=>{photo=null;box=null;prev=null;$("cam").hidden=true;
+ try{await setMode("video");await camera();lastTs=-1;running=true;requestAnimationFrame(frame)}catch(e){msg("無法開啟相機")}});
+
 async function start(){
  if(!navigator.mediaDevices?.getUserMedia){msg("這個瀏覽器不支援相機，請用手機的 Chrome 或 Safari，並確認網址是 https 開頭");return}
  try{$("go").disabled=true;$("go").textContent="啟動中…";await init();await camera();$("start").remove();running=true;requestAnimationFrame(frame);msg(delegate==="CPU"?"已使用 CPU 模式":"站遠一點，讓上半身入鏡")}
@@ -193,7 +211,7 @@ $("deep").addEventListener("click",()=>{S.d=S.d%5+1;settings()});
 $("lf").addEventListener("submit",e=>{e.preventDefault();const m=/^DJ-[TSB]([1-5])([NAF])([1-5])P([1-6])R([0-5])L?-\d{4}-([0-9A-Z]+)$/i.exec($("li").value.trim().toUpperCase());
  if(!m){msg("編號格式不正確");return}Object.assign(S,{t:m[1],m:m[2],d:+m[3],p:m[4],r:+m[5],s:parseInt(m[6],36)});settings();msg("已套用設計");$("li").blur()});
 $("snap").addEventListener("click",()=>{const c=document.createElement("canvas"),W=cv.width,H=cv.height;c.width=W;c.height=H+90;const x=c.getContext("2d");
- x.fillStyle="#1f4a35";x.fillRect(0,0,W,H+90);x.save();if(facing==="user"){x.translate(W,0);x.scale(-1,1)}x.drawImage(cv,0,0);x.restore();
+ x.fillStyle="#1f4a35";x.fillRect(0,0,W,H+90);x.save();if(cv.classList.contains("mirror")){x.translate(W,0);x.scale(-1,1)}x.drawImage(cv,0,0);x.restore();
  x.fillStyle="#f2f7f3";x.font="700 26px sans-serif";x.fillText("把茶穿上身｜DAIJI TEA CLUB",16,H+38);x.font="16px sans-serif";x.fillText($("cap").textContent+"　#戴記茶染",16,H+70);
  $("shot").src=c.toDataURL("image/jpeg",.92);$("dlg").showModal()});
 $("close").addEventListener("click",()=>$("dlg").close());
