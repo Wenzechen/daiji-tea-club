@@ -2,25 +2,378 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DAIJI TEA CLUB｜把茶穿上身</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1f4a35;color:#f2f7f3;font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;padding:24px;box-sizing:border-box}
-main{max-width:520px;width:100%}
-h1{font-size:34px;line-height:1.15;margin:0 0 6px}
-p{opacity:.85;margin:0 0 24px}
-a{display:block;background:#f7f5ef;color:#1b241e;text-decoration:none;border-radius:16px;padding:18px 20px;margin-bottom:12px}
-a b{display:block;font-size:20px}
-a span{color:#5b665e;font-size:15px}
-a:focus-visible{outline:3px solid #c27a2c;outline-offset:3px}
+/* VOICE: 茶農老店的染布工作台，溫和、手作、帶點玩心；試穿時變成鏡子
+   IDEA: 一張試染卡＋一面試衣鏡——先在卡上配方，再站到鏡子前看穿起來的樣子
+   PICTURE: 設計時是程序生成的茶染衣物；試穿時是鏡頭畫面裡即時換上茶染的上衣
+   COLOUR and TYPE: 茶葉深綠為主色、茶湯琥珀為強調、白色棉布為工作面；霞鶩文楷＋Noto Sans TC
+   LAYOUT: 頂部兩步驟切換；設計＝預覽＋配方面板，試穿＝全螢幕畫面＋控制列 */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#121a15);--ink:light-dark(#1b241e,#e9efe9);--mute:light-dark(#5b665e,#a3b0a6);
+ --leaf:light-dark(#1f4a35,#2c6a4c);--leafink:#f2f7f3;--amber:#c27a2c;--line:light-dark(#dde3de,#2c3a31);
+ --panel:light-dark(#f4f7f4,#18221b);--stage:light-dark(#eef2ee,#0e1510)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,legend,.lbl,.hand{font-family:"LXGW WenKai TC","Noto Sans TC",serif}
+.top{background:var(--leaf);color:var(--leafink);padding:14px max(5vw,16px);display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+.top h1{margin:0;font-size:clamp(22px,3.4vw,32px);line-height:1.15}
+.steps{display:flex;gap:6px}
+.steps a{color:var(--leafink);text-decoration:none;border:1.5px solid #ffffff55;border-radius:999px;padding:8px 16px;min-height:44px;display:inline-flex;align-items:center;font-weight:700}
+.steps a[aria-current=page]{background:var(--amber);border-color:var(--amber)}
+.steps a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* ---- 設計畫面 ---- */
+#design main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);padding:clamp(16px,3vw,36px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.stage{background:var(--stage);border-radius:18px;padding:16px;position:sticky;top:12px;align-self:start}
+#dcv{display:block;width:100%;height:auto;aspect-ratio:6/7;cursor:crosshair;touch-action:none;border-radius:12px}
+.cap{font-size:13px;color:var(--mute);margin:10px 2px 0}
+.code{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.code b{font:700 20px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;color:var(--amber)}
+.panel{display:grid;gap:18px;align-content:start}
+fieldset{border:0;margin:0;padding:0}
+legend,.lbl{font-size:20px;font-weight:700;margin-bottom:8px;padding:0}
+.step{color:var(--amber);margin-right:6px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.opt[aria-pressed=true]{border-color:var(--leaf);background:var(--leaf);color:var(--leafink)}
+.opt:focus-visible,button:focus-visible,input:focus-visible,label.btn:focus-within{outline:3px solid var(--amber);outline-offset:2px}
+.sw{width:20px;height:20px;border-radius:50%;border:1px solid #0002;flex:none}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--leaf);height:44px}
+.val{font-size:15px;color:var(--mute);white-space:nowrap}
+.hint{font-size:14px;color:var(--mute);margin:6px 0 0}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--leaf)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn{font:inherit;font-weight:700;min-height:48px;padding:10px 18px;border-radius:12px;border:0;cursor:pointer;background:var(--amber);color:#fff;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:500}
+.btn.big{font-size:18px;min-height:56px;width:100%}
+.load{display:flex;gap:8px;flex-wrap:wrap}
+.load input{font:16px ui-monospace,Menlo,monospace;min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 160px}
+.note{background:var(--panel);border-radius:14px;padding:14px 16px;font-size:14px;color:var(--mute)}
+.note strong{color:var(--ink)}
+.toast{min-height:1.4em;font-size:14px;color:var(--leaf)}
+@media(max-width:820px){#design main{grid-template-columns:minmax(0,1fr)}.stage{position:static}}
+/* ---- 試穿畫面 ---- */
+#tryon{position:fixed;inset:0;z-index:10;background:#0d1410;color:#f2f7f3;display:none;overflow:hidden}
+body.tryon #tryon{display:block}body.tryon{overflow:hidden}
+#tview{position:absolute;inset:0;display:grid;place-items:center}
+#tcv{width:100vw;height:100dvh;object-fit:cover}
+#tcv.mirror{transform:scaleX(-1)}
+.thead{position:absolute;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:linear-gradient(#000a,#0000);display:flex;gap:8px;align-items:center;justify-content:space-between}
+.thead .t{font-weight:700;font-size:16px;line-height:1.3}
+.thead small{display:block;font-weight:400;opacity:.85;font-size:12px}
+.tb{font:inherit;font-size:14px;white-space:nowrap;min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid #fff6;background:#0007;color:#fff;cursor:pointer}
+#tmsg{position:absolute;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translateX(-50%);background:#000b;padding:6px 14px;border-radius:999px;font-size:14px;max-width:92vw;text-align:center}
+#tmsg:empty{display:none}
+#tbar{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(#0000,#000c 30%);display:grid;gap:8px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chip{flex:none;font:inherit;font-size:15px;min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid #fff5;background:#0007;color:#fff;display:flex;align-items:center;gap:6px;cursor:pointer}
+.chip[aria-pressed=true]{background:#1f4a35;border-color:#9fd3b4}
+.tacts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.tacts .tb{min-height:46px;font-size:15px}
+.tacts .tb.on{background:var(--amber);border-color:var(--amber);font-weight:700}
+#tstart{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:#1f4a35;z-index:2}
+#tstart[hidden]{display:none}
+.thead{z-index:3}
+#tstart h2{font-family:"LXGW WenKai TC",serif;font-size:30px;margin:0 0 8px}
+#tstart p{max-width:30em;opacity:.9;margin:0 auto 20px}
+@media(min-width:900px){
+ #tview{right:340px}#tcv{width:calc(100vw - 340px)}
+ #tbar{left:auto;top:0;width:340px;background:#0b120e;padding:88px 16px 20px;align-content:start;gap:12px;overflow-y:auto}
+ .chips{flex-wrap:wrap;overflow:visible}.tacts{justify-content:flex-start}
+ .thead{right:340px}#tmsg{left:calc((100vw - 340px)/2)}}
+dialog{border:0;border-radius:18px;padding:0;max-width:min(520px,94vw);background:#fff;color:#1b241e}
+dialog::backdrop{background:#000a}
+dialog img{display:block;width:100%;height:auto}
+dialog .bar{padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:14px}
 </style>
 </head>
 <body>
-<main>
- <h1>DAIJI TEA CLUB｜把茶穿上身</h1>
- <p>戴記茶坊茶染數位體驗：先在線上設計、試穿，再帶著設計編號到三峽老街親手染製。</p>
- <a href="teadye/"><b>茶染試染室</b><span>選款式、茶種與綁染紋路，產生你的設計編號</span></a>
- <a href="ar/"><b>AR 即時試穿</b><span>開啟手機相機，看茶染穿在自己身上的樣子</span></a>
-</main>
+<div id="design">
+ <div class="top">
+  <h1>DAIJI TEA CLUB｜把茶穿上身</h1>
+  <nav class="steps" aria-label="步驟"><a href="#design" aria-current="page">① 設計</a><a href="#tryon">② 試穿</a></nav>
+ </div>
+ <main>
+  <section class="stage" aria-label="設計預覽">
+   <canvas id="dcv" width="600" height="700" role="img" aria-label="茶染衣物預覽"></canvas>
+   <p class="cap" id="cap"></p>
+   <div class="code"><span>設計編號</span><b id="code">—</b><button class="btn ghost" id="copy" type="button">複製編號</button></div>
+   <div class="toast" id="toast" role="status"></div>
+  </section>
+  <section class="panel" aria-label="配方">
+   <fieldset><legend><span class="step">1</span>款式</legend><div class="opts" id="g"></div></fieldset>
+   <fieldset><legend><span class="step">2</span>茶種（決定色調）</legend><div class="opts" id="t"></div><p class="hint" id="teaHint"></p></fieldset>
+   <fieldset><legend><span class="step">3</span>媒染劑</legend><div class="opts" id="m"></div><p class="hint" id="mHint"></p></fieldset>
+   <div><div class="lbl"><span class="step">4</span>染色深淺</div>
+    <div class="row"><input type="range" id="d" min="1" max="5" step="1" aria-label="染色深淺"><span class="val" id="dv"></span></div></div>
+   <fieldset><legend><span class="step">5</span>綁染技法</legend><div class="opts" id="p"></div><p class="hint" id="pHint"></p></fieldset>
+   <div><div class="lbl"><span class="step">6</span>手作感</div>
+    <div class="row"><input type="range" id="r" min="0" max="5" step="1" aria-label="手作感"><span class="val" id="rv"></span></div>
+    <p class="hint">天然茶染的邊緣一定會暈開、留白處也會吃到一點茶色；數值越高，越接近徒手綁布的隨機感。</p></div>
+   <label class="chk"><input type="checkbox" id="logo">加購戴記刺繡 logo（胸前）</label>
+   <a class="btn big" href="#tryon">下一步：穿上看看 →</a>
+   <div class="acts">
+    <button class="btn ghost" id="share" type="button">產生分享圖片</button>
+    <button class="btn ghost" id="seed" type="button">再染一次（換隨機紋理）</button>
+    <button class="btn ghost" id="reset" type="button">重設</button>
+   </div>
+   <div><div class="lbl">載入設計編號</div>
+    <form class="load" id="lf"><input id="li" placeholder="例如 DJ-T5A3P1R3-5050-7" autocomplete="off" aria-label="設計編號"><button class="btn ghost" type="submit">載入</button></form></div>
+   <div class="note"><strong>到店把設計染出來：</strong>帶著設計編號到戴記茶坊（新北市三峽區秀川街 59 號），由茶農協助完成紮布、染色與固色。<br>畫面為模擬示意：茶染是先綁布再浸染，實際花紋會比畫面更不規則，每件都獨一無二；成色也會因布料、水溫與浸染時間而不同。</div>
+  </section>
+ </main>
+</div>
+
+<div id="tryon" aria-label="試穿">
+ <div id="tview"><canvas id="tcv" class="mirror"></canvas></div>
+ <div class="thead"><button class="tb" id="back" type="button">← 回到設計</button><span class="t">茶染試穿<small id="tcap"></small></span><button class="tb" id="flip" type="button">切換鏡頭</button></div>
+ <div id="tmsg" role="status"></div>
+ <div id="tbar">
+  <div class="chips" id="tt"></div>
+  <div class="chips" id="tp"></div>
+  <div class="chips" id="tm"></div>
+  <div class="tacts"><button class="tb" id="tseed" type="button">換紋理</button><button class="tb" id="tdeep" type="button">深淺</button>
+   <label class="tb">照片<input type="file" id="file1" accept="image/*" hidden></label><button class="tb" id="cam" type="button" hidden>相機</button><button class="tb on" id="snap" type="button">拍照</button></div>
+ </div>
+ <div id="tstart"><div>
+  <h2>穿上你的設計</h2>
+  <p>開啟相機站在鏡頭前，或上傳一張上半身照片，衣服會換成你剛剛設計的茶染。素面上衣效果最好，深色衣服也可以。第一次使用需要下載約 16 MB 的辨識模型，影像只在你的裝置上處理，不會上傳。</p>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" id="go" type="button">開啟相機</button><label class="btn ghost" style="color:#fff;border-color:#fff8">上傳照片<input type="file" id="file0" accept="image/*" hidden></label></div>
+ </div></div>
+</div>
+
+<dialog id="dlg" aria-label="分享圖片"><img id="shot" alt="茶染分享圖">
+ <div class="bar"><span>長按或按右鍵「另存圖片」即可儲存</span><button class="btn" id="close" type="button">關閉</button></div></dialog>
+<video id="vid" playsinline muted style="display:none"></video>
+
+<script type="module">
+import {FilesetResolver,ImageSegmenter} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+const WASM="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODEL="https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite";
+const CLOTHES=4; // 0 背景 1 頭髮 2 身體皮膚 3 臉部皮膚 4 衣服 5 其他
+
+// ================= 共用資料與狀態（全部先宣告） =================
+const G=[{k:"T",n:"Oversized T-shirt"},{k:"S",n:"短袖襯衫"},{k:"B",n:"帆布包"}];
+const T=[
+ {k:"1",n:"碧螺春",c:[200,178,115],f:.8,h:"綠茶：淺金綠，顏色最淡雅"},
+ {k:"2",n:"龍井",c:[184,173,108],f:.8,h:"綠茶：帶灰的橄欖金"},
+ {k:"3",n:"文山包種",c:[208,168,94],f:.9,h:"輕發酵：溫暖的稻穗金"},
+ {k:"4",n:"東方美人",c:[176,120,62],f:1,h:"重發酵：蜂蜜琥珀色"},
+ {k:"5",n:"蜜香紅茶",c:[140,78,44],f:1.05,h:"全發酵：深紅褐，最容易上色"}];
+const M=[{k:"N",n:"不加",h:"只靠茶本身的單寧上色，顏色最柔和。"},{k:"A",n:"明礬（明亮）",h:"明礬讓茶色更明亮、偏暖黃。"},{k:"F",n:"鐵媒染（沉穩）",h:"鐵與茶的單寧反應成灰黑色調，花紋對比最明顯。"}];
+const P=[
+ {k:"1",n:"螺旋綁",h:"布從中心扭轉成圓盤再用橡皮筋綁緊，染出放射狀的螺旋。"},
+ {k:"2",n:"摺疊夾染",h:"布像扇子一樣來回摺疊後夾緊，染出不完全等寬的條紋。"},
+ {k:"3",n:"束點綁",h:"抓起一小撮布用線或橡皮筋綁住，染出一圈圈大小不一的圓點。"},
+ {k:"4",n:"揉皺染",h:"把布隨意揉成一團綁緊，染出像大理石的不規則紋路。"},
+ {k:"5",n:"漸層浸染",h:"只把布的一部分浸入茶液，交界處自然暈開成漸層。"},
+ {k:"6",n:"素染",h:"整件浸染，顏色會有自然的深淺不均。"}];
+const DL=["淺染","淡","中等","深","濃染"],RL=["最低","輕微","自然","明顯","隨性","強烈"];
+const DEF={g:"T",t:"5",m:"A",d:3,p:"1",r:3,x:50,y:45,s:7,logo:false};
+let S={...DEF};
+try{const v=JSON.parse(localStorage.getItem("daiji-design")||"null");if(v)S={...DEF,...v}}catch(e){}
+const $=id=>document.getElementById(id);
+const dcv=$("dcv"),dctx=dcv.getContext("2d"),tcv=$("tcv"),tctx=tcv.getContext("2d"),vid=$("vid");
+const FW=300,FH=350;
+const fab=document.createElement("canvas");fab.width=FW;fab.height=FH;const fctx=fab.getContext("2d");
+const pcv=document.createElement("canvas");pcv.width=FW;pcv.height=FH;const pctx=pcv.getContext("2d");
+const mcv=document.createElement("canvas"),mctx=mcv.getContext("2d");
+const icv=document.createElement("canvas"),ictx=icv.getContext("2d");
+const vcv=document.createElement("canvas"),vctx=vcv.getContext("2d",{willReadFrequently:true});
+const scv=document.createElement("canvas"),sctx=scv.getContext("2d");
+const ocv=document.createElement("canvas"),octx=ocv.getContext("2d");
+const canFilter="filter" in sctx;
+let seg=null,vision=null,stream=null,facing="user",box=null,lastTs=-1,running=false,delegate="",every=1,fps=0;
+let photo=null,mode="video",lastT=0,prev=null,miss=0,gain=3,fno=0,segMs=0,bad=0,switching=false,haveOverlay=false,view="design",raf=0;
+
+// ================= 紋路模型（依茶染實際綁染技法調整） =================
+function hash(x,y,s){let h=x*374761393+y*668265263+s*982451653;h=(h^(h>>>13))*1274126177;return((h^(h>>>16))>>>0)/4294967295}
+function vn(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+ const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return(a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v)*2-1}
+function fbm(x,y,s){let t=0,a=.5,f=1;for(let i=0;i<4;i++){t+=a*vn(x*f,y*f,s+i*17);f*=2;a*=.5}return t}
+const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
+// 回傳 0..1 的吃色量。三個茶染特性：邊緣暈開（soft）、毛細滲色（hf）、留白處仍會吃色（seep）
+function field(x,y,cx,cy){const r=.35+.13*S.r,sd=S.s*131,n=fbm(x*.028,y*.028,sd),hf=fbm(x*.12,y*.12,sd+7),dx=x-cx,dy=y-cy,soft=.18+.28*r;let d;
+ switch(S.p){
+  case"1":{const rr=Math.hypot(dx,dy),a=Math.atan2(dy,dx);d=sm(-soft,soft,Math.sin(a*3+rr*.07+n*(1.2+r*3))+hf*.35*r)*sm(0,24,rr+n*10);break}
+  case"2":{const u=x*.74+y*.67-(cx*.74+cy*.67);d=sm(-soft,soft,Math.sin(u*.08+n*(.8+r*2.6))+hf*.35*r);break}
+  case"3":{const sp=58,bx=Math.floor((dx+sp*50)/sp),by=Math.floor((dy+sp*50)/sp);let res=0;
+   for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const ix=bx+ox,iy=by+oy,
+     ccx=(ix+.5)*sp-sp*50+(hash(ix,iy,sd)-.5)*sp*.5*r,ccy=(iy+.5)*sp-sp*50+(hash(iy,ix,sd+3)-.5)*sp*.5*r,
+     rad=10+hash(ix,iy,sd+5)*7*(.5+r),q=Math.hypot(dx-ccx,dy-ccy)+n*(3+r*7)+hf*4*r;
+    res=Math.max(res,sm(rad-4-6*r,rad,q)*(1-sm(rad+3,rad+9+8*r,q)))}
+   d=1-.95*res;break}
+  case"4":{const v=fbm(x*.05+5,y*.05+9,sd+3)+n*.3*r+hf*.06*r;d=1-.9*(1-sm(0,.05+.09*r,Math.abs(v)));break}
+  case"5":d=sm(cy-50-50*r,cy+50+50*r,y+n*(14+r*45)+hf*10*r);break;
+  default:d=.82+n*(.06+.12*r)+hf*.05*r}
+ d=Math.max(0,Math.min(1,d+n*.05*r));
+ return .14+.86*d}
+function dyeColor(){const tea=T.find(o=>o.k===S.t);let c=[...tea.c].map(v=>v*(1-(S.d-3)*.07));
+ if(S.m==="A")c=c.map((v,i)=>Math.min(255,v*1.06+[10,6,-4][i]));if(S.m==="F")c=c.map((v,i)=>mix(v,[78,76,70][i],.55)*.82);
+ return{c,k:Math.min(1,(.55+.12*(S.d-1))*tea.f)}}
+const center=()=>[S.x/100*FW,S.y/100*FH];
+
+// ================= 設計畫面 =================
+function opts(el,list,key,sw){el.innerHTML=list.map(o=>`<button type="button" class="opt" data-k="${o.k}" aria-pressed="false">${sw?`<span class="sw" style="background:rgb(${o.c})"></span>`:""}${o.n}</button>`).join("");
+ el.addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;S[key]=b.dataset.k;update()})}
+function chips(el,list,key,sw){el.innerHTML=list.map(o=>`<button type="button" class="chip" data-k="${o.k}" aria-pressed="false">${sw?`<span class="sw" style="background:rgb(${o.c})"></span>`:""}${o.n.replace(/（.*）/,"")}</button>`).join("");
+ el.addEventListener("click",e=>{const b=e.target.closest(".chip");if(b){S[key]=b.dataset.k;update()}})}
+opts($("g"),G,"g");opts($("t"),T,"t",true);opts($("m"),M,"m");opts($("p"),P,"p");
+chips($("tt"),T,"t",true);chips($("tp"),P,"p");chips($("tm"),M,"m");
+
+function shape(g){const p=new Path2D();
+ if(g==="B"){p.rect(58,118,184,212);return p}
+ if(g==="S"){p.moveTo(126,44);p.lineTo(174,44);p.lineTo(246,62);p.lineTo(286,126);p.lineTo(250,146);p.lineTo(240,128);p.lineTo(242,322);p.quadraticCurveTo(150,338,58,322);p.lineTo(60,128);p.lineTo(50,146);p.lineTo(14,126);p.lineTo(54,62);p.closePath();return p}
+ p.moveTo(118,40);p.quadraticCurveTo(150,70,182,40);p.lineTo(252,58);p.lineTo(294,130);p.lineTo(252,152);p.lineTo(248,330);p.lineTo(52,330);p.lineTo(48,152);p.lineTo(6,130);p.lineTo(48,58);p.closePath();return p}
+// 一次算出吃色圖，同時產生設計預覽用的布料圖與試穿用的花紋圖
+function renderTextures(){const {c,k}=dyeColor(),[cx,cy]=center(),base=[246,243,235];
+ const fi=fctx.createImageData(FW,FH),pi=pctx.createImageData(FW,FH),fa=fi.data,pa=pi.data;
+ for(let y=0;y<FH;y++)for(let x=0;x<FW;x++){const d=field(x,y,cx,cy)*k,w=(hash(x,y,9)-.5)*7+((x+y)%3?0:-2),j=(y*FW+x)*4;
+  for(let ch=0;ch<3;ch++){fa[j+ch]=mix(base[ch],c[ch],d)+w;pa[j+ch]=255*mix(1,c[ch]/246,d)}fa[j+3]=pa[j+3]=255}
+ fctx.putImageData(fi,0,0);pctx.putImageData(pi,0,0)}
+function drawGarment(c2,sc,ox,oy){const {c}=dyeColor();c2.save();c2.translate(ox,oy);c2.scale(sc,sc);const sh=shape(S.g);
+ c2.save();c2.translate(4,6);c2.fillStyle="rgba(0,0,0,.12)";c2.fill(sh);c2.restore();
+ if(S.g==="B"){c2.lineWidth=12;c2.lineCap="round";c2.strokeStyle=`rgb(${c.map(v=>v*.92|0)})`;for(const hx of[100,200]){c2.beginPath();c2.moveTo(hx-22,122);c2.bezierCurveTo(hx-24,40,hx+24,40,hx+22,122);c2.stroke()}}
+ c2.save();c2.clip(sh);c2.drawImage(fab,0,0);const gr=c2.createLinearGradient(0,0,FW,0);gr.addColorStop(0,"rgba(0,0,0,.08)");gr.addColorStop(.25,"rgba(255,255,255,.05)");gr.addColorStop(.75,"rgba(0,0,0,0)");gr.addColorStop(1,"rgba(0,0,0,.1)");c2.fillStyle=gr;c2.fillRect(0,0,FW,FH);c2.restore();
+ c2.lineWidth=1.4;c2.strokeStyle="rgba(40,30,20,.45)";c2.stroke(sh);c2.setLineDash([3,3]);c2.strokeStyle="rgba(40,30,20,.3)";
+ if(S.g==="T"){c2.beginPath();c2.moveTo(52,322);c2.lineTo(248,322);c2.moveTo(122,44);c2.quadraticCurveTo(150,76,178,44);c2.stroke()}
+ if(S.g==="S"){c2.beginPath();c2.moveTo(150,62);c2.lineTo(150,330);c2.stroke();c2.setLineDash([]);c2.fillStyle="rgba(246,243,235,.9)";c2.beginPath();c2.moveTo(126,44);c2.lineTo(150,84);c2.lineTo(112,72);c2.closePath();c2.moveTo(174,44);c2.lineTo(150,84);c2.lineTo(188,72);c2.closePath();c2.fill();c2.stroke();
+  for(let b=100;b<320;b+=44){c2.beginPath();c2.arc(150,b,3,0,7);c2.fillStyle="#efe9dc";c2.fill();c2.stroke()}}
+ if(S.g==="B"){c2.beginPath();c2.moveTo(58,128);c2.lineTo(242,128);c2.stroke()}c2.setLineDash([]);
+ if(S.logo){const lx=S.g==="B"?150:196,ly=S.g==="B"?226:108;c2.beginPath();c2.arc(lx,ly,15,0,7);c2.fillStyle="#1f4a35";c2.fill();c2.strokeStyle="#c9a45c";c2.lineWidth=2;c2.stroke();
+  c2.fillStyle="#f0dfb4";c2.font="700 15px 'LXGW WenKai TC',serif";c2.textAlign="center";c2.textBaseline="middle";c2.fillText("戴",lx,ly+1)}
+ c2.restore()}
+function drawDesign(){dctx.clearRect(0,0,600,700);drawGarment(dctx,2,0,0);
+ if(!["5","6"].includes(S.p)){const cx=S.x/100*600,cy=S.y/100*700;dctx.save();dctx.strokeStyle="rgba(194,122,44,.9)";dctx.lineWidth=2.5;dctx.beginPath();dctx.arc(cx,cy,12,0,7);
+  for(const[a,b,c,d]of[[-20,0,-6,0],[6,0,20,0],[0,-20,0,-6],[0,6,0,20]]){dctx.moveTo(cx+a,cy+b);dctx.lineTo(cx+c,cy+d)}dctx.stroke();dctx.restore()}}
+
+const nm=(l,k)=>l.find(o=>o.k===k).n;
+function code(){return`DJ-${S.g}${S.t}${S.m}${S.d}P${S.p}R${S.r}${S.logo?"L":""}-${String(S.x).padStart(2,"0")}${String(S.y).padStart(2,"0")}-${S.s.toString(36).toUpperCase()}`}
+function parse(c){const m=/^DJ-([TSB])([1-5])([NAF])([1-5])P([1-6])R([0-5])(L?)-(\d{2})(\d{2})-([0-9A-Z]+)$/i.exec(c.trim().toUpperCase());
+ if(!m)return null;return{g:m[1],t:m[2],m:m[3],d:+m[4],p:m[5],r:+m[6],logo:!!m[7],x:+m[8],y:+m[9],s:parseInt(m[10],36)}}
+function summary(){return`${nm(T,S.t)}・${nm(M,S.m).replace(/（.*）/,"")}・${DL[S.d-1]}・${nm(P,S.p)}`}
+function showCap(){$("tcap").textContent=summary()+(fps?`　${Math.round(fps)} fps・${delegate}${every>1?"・每"+every+"幀辨識":""}`:"")}
+
+function update(){for(const[id,k]of[["g","g"],["t","t"],["m","m"],["p","p"],["tt","t"],["tp","p"],["tm","m"]])for(const b of $(id).children)b.setAttribute("aria-pressed",b.dataset.k===S[k]);
+ $("d").value=S.d;$("dv").textContent=DL[S.d-1];$("r").value=S.r;$("rv").textContent=RL[S.r];$("logo").checked=S.logo;$("tdeep").textContent="深淺："+DL[S.d-1];
+ $("teaHint").textContent=nm(T,S.t)&&T.find(o=>o.k===S.t).h+"。到店體驗時，可試喝同款茶的冷泡茶。";
+ $("mHint").textContent=M.find(o=>o.k===S.m).h;$("pHint").textContent=P.find(o=>o.k===S.p).h;
+ $("code").textContent=code();$("cap").textContent=G.find(o=>o.k===S.g).n+"・"+summary()+(["5","6"].includes(S.p)?"":"　｜　點布面可移動綁染中心");showCap();
+ try{localStorage.setItem("daiji-design",JSON.stringify(S))}catch(e){}
+ cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{renderTextures();drawDesign();if(photo)renderPhoto()})}
+
+$("d").addEventListener("input",e=>{S.d=+e.target.value;update()});
+$("r").addEventListener("input",e=>{S.r=+e.target.value;update()});
+$("logo").addEventListener("change",e=>{S.logo=e.target.checked;update()});
+const reseed=()=>{S.s=1+Math.floor(Math.random()*1290);update()};
+$("seed").addEventListener("click",reseed);$("tseed").addEventListener("click",reseed);
+$("tdeep").addEventListener("click",()=>{S.d=S.d%5+1;update()});
+$("reset").addEventListener("click",()=>{S={...DEF};update()});
+let drag=false;function pick(e){const b=dcv.getBoundingClientRect();S.x=Math.round(Math.min(99,Math.max(0,(e.clientX-b.left)/b.width*100)));S.y=Math.round(Math.min(99,Math.max(0,(e.clientY-b.top)/b.height*100)));update()}
+dcv.addEventListener("pointerdown",e=>{drag=true;dcv.setPointerCapture(e.pointerId);pick(e)});
+dcv.addEventListener("pointermove",e=>{if(drag)pick(e)});dcv.addEventListener("pointerup",()=>drag=false);
+function toast(t){$("toast").textContent=t;setTimeout(()=>{if($("toast").textContent===t)$("toast").textContent=""},2500)}
+const msg=t=>{$("tmsg").textContent=t;if(t)setTimeout(()=>{if($("tmsg").textContent===t)$("tmsg").textContent=""},3500)};
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(code());toast("已複製設計編號")}catch(e){toast("無法自動複製，請手動選取編號")}});
+$("lf").addEventListener("submit",e=>{e.preventDefault();const v=parse($("li").value);if(!v){toast("編號格式不正確，請再確認一次");return}S={...DEF,...v};update();toast("已載入設計")});
+function showShot(c){$("shot").src=c.toDataURL("image/jpeg",.92);$("dlg").showModal()}
+$("share").addEventListener("click",()=>{const c=document.createElement("canvas");c.width=1080;c.height=1350;const x=c.getContext("2d");
+ x.fillStyle="#1f4a35";x.fillRect(0,0,1080,1350);x.fillStyle="#f7f5ef";x.beginPath();x.roundRect(60,190,960,960,36);x.fill();drawGarment(x,2.7,135,200);
+ x.fillStyle="#f2f7f3";x.font="700 60px 'LXGW WenKai TC',serif";x.fillText("把茶穿上身",64,110);x.font="400 30px 'Noto Sans TC',sans-serif";x.globalAlpha=.85;x.fillText("DAIJI TEA CLUB｜戴記茶坊 三峽",64,156);x.globalAlpha=1;
+ x.font="500 30px 'Noto Sans TC',sans-serif";x.fillText(summary(),64,1215);x.fillStyle="#e0a05a";x.font="700 36px ui-monospace,Menlo,monospace";x.fillText(code(),64,1270);
+ x.fillStyle="#f2f7f3";x.font="400 26px 'Noto Sans TC',sans-serif";x.fillText("#把茶穿上身　#戴記茶染　#TeaDyeClub",64,1316);showShot(c)});
+$("close").addEventListener("click",()=>$("dlg").close());
+
+// ================= 試穿：辨識模型 =================
+const segOpts=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:"VIDEO",outputCategoryMask:true,outputConfidenceMasks:false});
+async function makeSeg(d){seg=await ImageSegmenter.createFromOptions(vision,segOpts(d));delegate=d;mode="video"}
+async function init(){if(seg)return;msg("正在下載辨識模型…");vision=await FilesetResolver.forVisionTasks(WASM);
+ let wantCPU=new URLSearchParams(location.search).has("cpu");try{if(localStorage.getItem("daiji-ar-cpu")==="1")wantCPU=true}catch(e){}
+ try{if(wantCPU)throw 0;await makeSeg("GPU")}catch(e){await makeSeg("CPU")}msg("")}
+async function setMode(m){if(seg&&mode!==m){await seg.setOptions({runningMode:m==="photo"?"IMAGE":"VIDEO"});mode=m}}
+function stopCamera(){running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+async function camera(){if(stream)stream.getTracks().forEach(t=>t.stop());
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:640},height:{ideal:480}},audio:false});
+ vid.srcObject=stream;await vid.play();tcv.classList.toggle("mirror",facing==="user")}
+function sizeTo(W,H){if(tcv.width!==W||tcv.height!==H){tcv.width=W;tcv.height=H;ocv.width=W;ocv.height=H;scv.width=W;scv.height=H;
+ const is=256/Math.max(W,H);icv.width=Math.round(W*is);icv.height=Math.round(H*is)}}
+
+function analyse(res,W,H,srcEl,still){const cm=res.categoryMask;if(!cm)return;
+ const mw=cm.width,mh=cm.height,cat=cm.getAsUint8Array(),st=Math.max(1,Math.ceil(mw/160)),sw=Math.floor(mw/st),sh=Math.floor(mh/st),N=sw*sh;
+ if(mcv.width!==sw||!prev||prev.length!==N){mcv.width=sw;mcv.height=sh;vcv.width=sw;vcv.height=sh;prev=new Float32Array(N)}
+ const on=new Uint8Array(N);let nOn=0;
+ for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const i=y*sw+x;prev[i]=mix(prev[i],cat[(y*st)*mw+x*st]===CLOTHES?1:0,still?1:.5);if(prev[i]>.5){on[i]=1;nOn++}}
+ cm.close();
+ const er=new Uint8Array(N),op=new Uint8Array(N);
+ for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;er[i]=on[i]&on[i-1]&on[i+1]&on[i-sw]&on[i+sw]}
+ for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;op[i]=er[i]|er[i-1]|er[i+1]|er[i-sw]|er[i+sw]}
+ vctx.drawImage(srcEl,0,0,sw,sh);const px=vctx.getImageData(0,0,sw,sh).data;
+ const md=mctx.createImageData(sw,sh),a=md.data,colN=new Uint32Array(sw),rowN=new Uint32Array(sh);let n=0,lum=0;
+ for(let i=0;i<N;i++)if(op[i]){a[i*4+3]=Math.min(1,prev[i]*1.15)*255;colN[i%sw]++;rowN[(i/sw)|0]++;n++;lum+=.299*px[i*4]+.587*px[i*4+1]+.114*px[i*4+2]}
+ mctx.putImageData(md,0,0);
+ if(!still&&delegate==="GPU"&&nOn>N*.01){bad=(nOn-n)/nOn>.3?bad+1:Math.max(0,bad-1);if(bad>30)toCPU()}
+ const q=(arr,p)=>{let acc=0;const t=n*p;for(let i=0;i<arr.length;i++){acc+=arr[i];if(acc>=t)return i}return arr.length-1};
+ if(n>N*.02){gain=still?Math.min(6,Math.max(1,215/Math.max(8,lum/n))):mix(gain,Math.min(6,Math.max(1,215/Math.max(8,lum/n))),.2);
+  const fx=W/sw,fy=H/sh,nb={x0:q(colN,.05)*fx,x1:(q(colN,.95)+1)*fx,y0:q(rowN,.05)*fy,y1:(q(rowN,.95)+1)*fy};
+  if(!box||still)box=nb;else{const tol=.06*Math.max(W,H);for(const k of["x0","y0","x1","y1"]){const dlt=nb[k]-box[k];if(Math.abs(dlt)>tol*.3)box[k]+=dlt*.15}}
+  miss=0}else if(still||++miss>8)box=null;
+ haveOverlay=!!box;if(!box)return;
+ // 虛擬白 T：白布 → 茶染花紋 → 乘上提亮後的灰階明暗 → 只留衣服範圍
+ const bw=box.x1-box.x0,bh=box.y1-box.y0;
+ octx.globalCompositeOperation="source-over";octx.globalAlpha=1;octx.fillStyle="#f4f1ea";octx.fillRect(0,0,W,H);
+ octx.drawImage(pcv,box.x0-bw*.05,box.y0-bh*.05,bw*1.1,bh*1.1);
+ if(canFilter){sctx.filter=`grayscale(1) brightness(${gain.toFixed(2)}) contrast(.8)`;sctx.drawImage(srcEl,0,0,W,H);sctx.filter="none";
+  octx.globalCompositeOperation="multiply";octx.globalAlpha=.85;octx.drawImage(scv,0,0);octx.globalAlpha=1}
+ octx.globalCompositeOperation="destination-in";octx.imageSmoothingEnabled=true;octx.drawImage(mcv,0,0,W,H);octx.globalCompositeOperation="source-over"}
+
+// 不在辨識回呼裡關閉模型（會卡死），改成記住設定後以 CPU 模式重新載入
+function toCPU(){if(switching)return;switching=true;running=false;try{localStorage.setItem("daiji-ar-cpu","1")}catch(e){}
+ msg("這台裝置的 GPU 辨識有雜訊，正在改用 CPU 重新啟動…");setTimeout(()=>location.replace(location.pathname+"?cpu&auto#tryon"),700)}
+
+function frame(now){if(!running)return;requestAnimationFrame(frame);
+ if(vid.readyState<2||vid.currentTime===lastTs)return;lastTs=vid.currentTime;
+ if(lastT){const dt=now-lastT;fps=fps?mix(fps,1000/dt,.1):1000/dt;if(Math.random()<.1)showCap()}lastT=now;
+ const sc=Math.min(1,640/Math.max(vid.videoWidth,vid.videoHeight)),W=Math.round(vid.videoWidth*sc),H=Math.round(vid.videoHeight*sc);sizeTo(W,H);
+ tctx.globalCompositeOperation="source-over";tctx.drawImage(vid,0,0,W,H);
+ if(seg&&mode==="video"&&(fno++%every===0)){ictx.drawImage(vid,0,0,icv.width,icv.height);const t0=performance.now();
+  seg.segmentForVideo(icv,now,res=>analyse(res,W,H,vid,false));segMs=mix(segMs||0,performance.now()-t0,.2);every=Math.min(4,Math.max(1,Math.ceil(segMs/22)))}
+ if(haveOverlay)tctx.drawImage(ocv,0,0)}
+
+function renderPhoto(){if(!photo||!seg||mode!=="photo")return;const W=tcv.width,H=tcv.height;box=null;prev=null;
+ tctx.globalCompositeOperation="source-over";tctx.drawImage(photo,0,0,W,H);seg.segment(photo,res=>analyse(res,W,H,photo,true));
+ if(haveOverlay)tctx.drawImage(ocv,0,0);else msg("照片裡找不到衣服，請換一張上半身清楚入鏡的照片")}
+async function usePhoto(f){if(!f)return;
+ try{await init();const img=new Image();img.src=URL.createObjectURL(f);await img.decode();stopCamera();
+  const s=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight));sizeTo(Math.round(img.naturalWidth*s),Math.round(img.naturalHeight*s));
+  tcv.classList.remove("mirror");photo=img;await setMode("photo");$("tstart").hidden=true;$("cam").hidden=false;fps=0;showCap();renderPhoto()}
+ catch(e){msg("無法讀取這張照片："+((e&&e.message)||e))}}
+async function startCamera(){if(!navigator.mediaDevices?.getUserMedia){msg("這個瀏覽器不支援相機，請用 Chrome 或 Safari，並確認網址是 https 開頭");return}
+ try{$("go").disabled=true;$("go").textContent="啟動中…";await init();photo=null;await setMode("video");await camera();
+  $("tstart").hidden=true;$("cam").hidden=true;box=null;prev=null;haveOverlay=false;lastTs=-1;running=true;requestAnimationFrame(frame);msg(delegate==="CPU"?"已使用 CPU 模式":"站遠一點，讓上半身入鏡")}
+ catch(e){msg(e&&e.name==="NotAllowedError"?"需要允許使用相機才能試穿":"啟動失敗："+((e&&e.message)||e))}
+ finally{$("go").disabled=false;$("go").textContent="開啟相機"}}
+$("go").addEventListener("click",startCamera);$("cam").addEventListener("click",startCamera);
+for(const id of["file0","file1"])$(id).addEventListener("change",e=>{usePhoto(e.target.files[0]);e.target.value=""});
+$("flip").addEventListener("click",async()=>{if(photo||!stream)return;facing=facing==="user"?"environment":"user";box=null;prev=null;try{await camera()}catch(e){msg("無法切換鏡頭")}});
+$("back").addEventListener("click",()=>{location.hash="design"});
+$("snap").addEventListener("click",()=>{const W=tcv.width,H=tcv.height;if(!W){msg("先開啟相機或上傳照片");return}const c=document.createElement("canvas");c.width=W;c.height=H+96;const x=c.getContext("2d");
+ x.fillStyle="#1f4a35";x.fillRect(0,0,W,H+96);x.save();if(tcv.classList.contains("mirror")){x.translate(W,0);x.scale(-1,1)}x.drawImage(tcv,0,0);x.restore();
+ x.fillStyle="#f2f7f3";x.font="700 24px 'LXGW WenKai TC',sans-serif";x.fillText("把茶穿上身｜DAIJI TEA CLUB",16,H+36);x.font="15px 'Noto Sans TC',sans-serif";x.fillText(summary()+"　"+code(),16,H+66);x.fillText("#把茶穿上身　#戴記茶染",16,H+88);showShot(c)});
+
+// ================= 兩個畫面的切換 =================
+function route(){view=location.hash==="#tryon"?"tryon":"design";document.body.classList.toggle("tryon",view==="tryon");
+ for(const a of document.querySelectorAll(".steps a"))a.setAttribute("aria-current",a.getAttribute("href")==="#"+view?"page":"false");
+ if(view==="design"){stopCamera();photo=null;$("tstart").hidden=false}}
+addEventListener("hashchange",route);
+update();route();
+if(document.fonts)document.fonts.ready.then(()=>{if(view==="design")drawDesign()});
+if(new URLSearchParams(location.search).has("auto")&&view==="tryon")startCamera();
+</script>
 </body>
 </html>
