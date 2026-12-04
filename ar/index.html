@@ -162,9 +162,11 @@ function analyse(res,W,H){const cm=res.categoryMask;if(!cm)return;
  octx.globalCompositeOperation="destination-in";octx.imageSmoothingEnabled=true;octx.drawImage(mcv,0,0,W,H);
  octx.globalCompositeOperation="source-over"}
 
-async function toCPU(){switching=true;msg("這支手機的 GPU 辨識結果有雜訊，已自動改用 CPU");
+// 不在辨識回呼裡關閉模型（會卡死），改成記住設定後以 CPU 模式重新載入頁面
+function toCPU(){if(switching)return;switching=true;running=false;
  try{localStorage.setItem("daiji-ar-cpu","1")}catch(e){}
- const old=seg;seg=null;try{old.close()}catch(e){}await makeSeg("CPU");prev=null;bad=0;switching=false;showCap()}
+ msg("這支手機的 GPU 辨識有雜訊，正在改用 CPU 重新啟動…");
+ setTimeout(()=>{location.replace(location.pathname+"?cpu&auto")},700)}
 
 function frame(now){if(!running)return;requestAnimationFrame(frame);
  if(vid.readyState<2||vid.currentTime===lastTs)return;lastTs=vid.currentTime;
@@ -179,10 +181,12 @@ function frame(now){if(!running)return;requestAnimationFrame(frame);
   segMs=mix(segMs||0,performance.now()-t0,.2);every=Math.min(4,Math.max(1,Math.ceil(segMs/22)))}
  if(haveOverlay)ctx.drawImage(ocv,0,0)}
 
-$("go").addEventListener("click",async()=>{
+async function start(){
  if(!navigator.mediaDevices?.getUserMedia){msg("這個瀏覽器不支援相機，請用手機的 Chrome 或 Safari，並確認網址是 https 開頭");return}
- try{$("go").disabled=true;$("go").textContent="啟動中…";await init();await camera();$("start").remove();running=true;requestAnimationFrame(frame);msg("站遠一點，讓上半身入鏡")}
- catch(e){$("go").disabled=false;$("go").textContent="再試一次";msg(e.name==="NotAllowedError"?"需要允許使用相機才能試穿":"啟動失敗："+(e.message||e))}});
+ try{$("go").disabled=true;$("go").textContent="啟動中…";await init();await camera();$("start").remove();running=true;requestAnimationFrame(frame);msg(delegate==="CPU"?"已使用 CPU 模式":"站遠一點，讓上半身入鏡")}
+ catch(e){$("go").disabled=false;$("go").textContent="再試一次";msg(e&&e.name==="NotAllowedError"?"需要允許使用相機才能試穿":"啟動失敗："+((e&&e.message)||e))}}
+$("go").addEventListener("click",start);
+if(new URLSearchParams(location.search).has("auto"))start();
 $("flip").addEventListener("click",async()=>{facing=facing==="user"?"environment":"user";box=null;prev=null;haveOverlay=false;try{await camera()}catch(e){msg("無法切換鏡頭")}});
 $("seed").addEventListener("click",()=>{S.s=1+Math.floor(Math.random()*1290);settings()});
 $("deep").addEventListener("click",()=>{S.d=S.d%5+1;settings()});
