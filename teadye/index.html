@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>戴記茶染試染室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 茶農老店裡的染布工作台，溫和、手作、帶點玩心
+   IDEA: 一張試染卡——左邊是正在染的布，右邊是染師的配方單
+   PICTURE: 即時繪製的茶染衣物（程序生成紋路），可直接點布面移動染色中心
+   COLOUR and TYPE: 茶葉深綠為主色、茶湯琥珀為強調、白色棉布為工作面；霞鶩文楷（手寫感）配 Noto Sans TC
+   LAYOUT: 標題列 → 預覽（大）＋ 配方面板；窄螢幕依序堆疊 */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#121a15);--ink:light-dark(#1b241e,#e9efe9);--mute:light-dark(#5b665e,#a3b0a6);
+ --leaf:light-dark(#1f4a35,#2c6a4c);--leafink:#f2f7f3;--amber:#c27a2c;--line:light-dark(#dde3de,#2c3a31);
+ --panel:light-dark(#f4f7f4,#18221b);--stage:light-dark(#eef2ee,#0e1510)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.hand{font-family:"LXGW WenKai TC","Noto Sans TC",serif}
+header{background:var(--leaf);color:var(--leafink);padding:18px max(5vw,16px)}
+header h1{margin:0;font-size:clamp(26px,4vw,38px);line-height:1.1;text-wrap:balance}
+header p{margin:4px 0 0;opacity:.85;font-size:15px}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);padding:clamp(16px,3vw,40px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.stage{background:var(--stage);border-radius:18px;padding:16px;position:sticky;top:12px;align-self:start}
+.stage canvas{display:block;width:100%;height:auto;aspect-ratio:6/7;cursor:crosshair;touch-action:none;border-radius:12px}
+.cap{font-size:13px;color:var(--mute);margin:10px 2px 0}
+.code{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.code b{font:700 20px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;color:var(--amber)}
+.panel{display:grid;gap:18px;align-content:start}
+fieldset{border:0;margin:0;padding:0}
+legend,.lbl{font-family:"LXGW WenKai TC",serif;font-size:20px;font-weight:700;margin-bottom:8px;padding:0}
+.step{color:var(--amber);margin-right:6px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.opt[aria-pressed=true]{border-color:var(--leaf);background:var(--leaf);color:var(--leafink)}
+.opt:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.sw{width:20px;height:20px;border-radius:50%;border:1px solid #0002;flex:none}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--leaf);height:44px}
+.val{font-size:15px;color:var(--mute);white-space:nowrap}
+.hint{font-size:14px;color:var(--mute);margin:6px 0 0}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--leaf)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn{font:inherit;font-weight:700;min-height:48px;padding:10px 18px;border-radius:12px;border:0;cursor:pointer;background:var(--amber);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:500}
+.load{display:flex;gap:8px;flex-wrap:wrap}
+.load input{font:16px ui-monospace,Menlo,monospace;min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 160px}
+.note{background:var(--panel);border-radius:14px;padding:14px 16px;font-size:14px;color:var(--mute)}
+.note strong{color:var(--ink)}
+dialog{border:0;border-radius:18px;padding:0;max-width:min(520px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}
+dialog img{display:block;width:100%;height:auto}
+dialog .bar{padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.toast{min-height:1.4em;font-size:14px;color:var(--leaf)}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}}
+@media(prefers-reduced-motion:no-preference){.stage canvas{transition:opacity .2s}.stage canvas.busy{opacity:.85}}
+</style>
+</head>
+<body>
+<header>
+ <h1>DAIJI TEA CLUB｜茶染試染室</h1>
+ <p>選款式、選茶、選紋路，先在線上染一件自己想穿的衣服。點畫面上的布面可以移動染色中心。</p>
+</header>
+<main>
+ <section class="stage" aria-label="試染預覽">
+  <canvas id="cv" width="600" height="700" role="img" aria-label="茶染衣物預覽"></canvas>
+  <p class="cap" id="cap"></p>
+  <div class="code"><span>設計編號</span><b id="code">—</b><button class="btn ghost" id="copy" type="button">複製編號</button></div>
+  <div class="toast" id="toast" role="status"></div>
+ </section>
+
+ <section class="panel" aria-label="配方">
+  <fieldset><legend><span class="step">1</span>選擇款式</legend><div class="opts" id="g"></div></fieldset>
+  <fieldset><legend><span class="step">2</span>選擇茶種（決定色調）</legend><div class="opts" id="t"></div>
+   <p class="hint" id="teaHint"></p></fieldset>
+  <fieldset><legend><span class="step">3</span>媒染劑</legend><div class="opts" id="m"></div></fieldset>
+  <div><div class="lbl"><span class="step">4</span>染色深淺</div>
+   <div class="row"><input type="range" id="d" min="1" max="5" step="1" aria-label="染色深淺"><span class="val" id="dv"></span></div></div>
+  <fieldset><legend><span class="step">5</span>綁染紋路</legend><div class="opts" id="p"></div></fieldset>
+  <div><div class="lbl"><span class="step">6</span>不規則程度</div>
+   <div class="row"><input type="range" id="r" min="0" max="5" step="1" aria-label="不規則程度"><span class="val" id="rv"></span></div>
+   <p class="hint">天然染每次都不一樣，越高越像手作的隨機感。</p></div>
+  <label class="chk"><input type="checkbox" id="logo">加購戴記刺繡 logo（胸前）</label>
+  <div class="acts">
+   <button class="btn" id="share" type="button">產生分享圖片</button>
+   <button class="btn ghost" id="seed" type="button">再染一次（換隨機紋理）</button>
+   <button class="btn ghost" id="reset" type="button">重設</button>
+  </div>
+  <div><div class="lbl">載入設計編號</div>
+   <form class="load" id="lf"><input id="li" placeholder="例如 DJ-T4A3P1R3-5050-7K" autocomplete="off" aria-label="設計編號"><button class="btn ghost" type="submit">載入</button></form></div>
+  <div class="note"><strong>到店把設計染出來：</strong>帶著設計編號到戴記茶坊（新北市三峽區秀川街 59 號），由茶農協助完成紮布、染色與固色。<br>畫面為模擬示意；天然茶染的實際成色會因布料、水溫與浸染時間而略有不同，每件都是獨一無二。</div>
+ </section>
+</main>
+
+<dialog id="dlg" aria-label="分享圖片">
+ <img id="shot" alt="茶染設計分享圖">
+ <div class="bar"><span class="hint" style="margin:0">長按或按右鍵「另存圖片」即可儲存</span><button class="btn" id="close" type="button">關閉</button></div>
+</dialog>
+
+<script>
+{
+const G=[{k:"T",n:"Oversized T-shirt"},{k:"S",n:"短袖襯衫"},{k:"B",n:"帆布包"}];
+const T=[
+ {k:"1",n:"碧螺春",c:[200,178,115],h:"綠茶：淺金綠、清爽淡雅"},
+ {k:"2",n:"龍井",c:[184,173,108],h:"綠茶：帶灰的橄欖金"},
+ {k:"3",n:"文山包種",c:[208,168,94],h:"輕發酵：溫暖的稻穗金"},
+ {k:"4",n:"東方美人",c:[176,120,62],h:"重發酵：蜂蜜琥珀色"},
+ {k:"5",n:"蜜香紅茶",c:[140,78,44],h:"全發酵：深紅褐，最上色"}];
+const M=[{k:"N",n:"不加"},{k:"A",n:"明礬（明亮）"},{k:"F",n:"鐵媒染（沉穩灰調）"}];
+const P=[{k:"1",n:"螺旋"},{k:"2",n:"摺疊條紋"},{k:"3",n:"圓點綁"},{k:"4",n:"揉染大理石"},{k:"5",n:"漸層浸染"},{k:"6",n:"素染"}];
+const DEF={g:"T",t:"5",m:"A",d:3,p:"1",r:3,x:50,y:50,s:7,logo:false};
+let S={...DEF};
+try{const v=JSON.parse(localStorage.getItem("teadye")||"null");if(v)S={...DEF,...v}}catch(e){}
+const $=id=>document.getElementById(id);
+const cv=$("cv"),ctx=cv.getContext("2d");
+const FW=300,FH=350,off=document.createElement("canvas");off.width=FW;off.height=FH;const octx=off.getContext("2d");
+
+function opts(el,list,key,sw){el.innerHTML=list.map(o=>`<button type="button" class="opt" data-k="${o.k}" aria-pressed="false">${sw?`<span class="sw" style="background:rgb(${o.c})"></span>`:""}${o.n}</button>`).join("");
+ el.addEventListener("click",e=>{const b=e.target.closest(".opt");if(!b)return;S[key]=b.dataset.k;update()})}
+opts($("g"),G,"g");opts($("t"),T,"t",true);opts($("m"),M,"m");opts($("p"),P,"p");
+
+// value noise
+function hash(x,y,s){let h=x*374761393+y*668265263+s*982451653;h=(h^(h>>>13))*1274126177;return((h^(h>>>16))>>>0)/4294967295}
+function vn(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+ const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return(a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v)*2-1}
+function fbm(x,y,s){let t=0,a=.5,f=1;for(let i=0;i<4;i++){t+=a*vn(x*f,y*f,s+i*17);f*=2;a*=.5}return t}
+const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+const mix=(a,b,t)=>a+(b-a)*t;
+
+function dyeColor(){const base=T.find(o=>o.k===S.t).c;let c=[...base];
+ const k=.55+.12*(S.d-1);c=c.map(v=>v*(1-(S.d-3)*.07));
+ if(S.m==="A")c=c.map((v,i)=>Math.min(255,v*1.06+[10,6,-4][i]));
+ if(S.m==="F")c=c.map((v,i)=>mix(v,[88,86,76][i],.5)*.86);
+ return{c,k}}
+
+function field(x,y){const cx=S.x/100*FW,cy=S.y/100*FH,r=S.r/5,sd=S.s*131;
+ const n=fbm(x*.028,y*.028,sd),dx=x-cx,dy=y-cy;let d;
+ switch(S.p){
+  case"1":{const rr=Math.hypot(dx,dy),a=Math.atan2(dy,dx);const v=Math.sin(a*3+rr*.075+n*(1+r*3));d=sm(-.35,.45,v)*sm(2,18,rr);break}
+  case"2":{const u=x*.74+y*.67-(cx*.74+cy*.67);const v=Math.sin(u*.085+n*(.6+r*2.6));d=sm(-.3,.4,v);break}
+  case"3":{const sp=50,gx=((dx%sp)+sp*1.5)%sp-sp/2,gy=((dy%sp)+sp*1.5)%sp-sp/2;const q=Math.hypot(gx,gy)+n*(2+r*7);
+   d=1-.9*(sm(7,10,q)*(1-sm(15,19,q)));break}
+  case"4":{const v=fbm(x*.045+5,y*.045+9,sd+3)+n*.3*r;const vein=1-sm(0,.05+.07*r,Math.abs(v));d=1-.85*vein;break}
+  case"5":{d=sm(cy-70,cy+70,y+n*(10+r*45));break}
+  default:d=.88+n*(.05+.14*r)}
+ return Math.max(0,Math.min(1,d+n*.06*r))}
+
+function renderFabric(){const img=octx.createImageData(FW,FH),{c,k}=dyeColor(),fab=[246,243,235],a=img.data;
+ for(let y=0;y<FH;y++)for(let x=0;x<FW;x++){const d=field(x,y)*k,w=(hash(x,y,9)-.5)*7+((x+y)%3?0:-2),i=(y*FW+x)*4;
+  for(let j=0;j<3;j++)a[i+j]=mix(fab[j],c[j],d)+w;a[i+3]=255}
+ octx.putImageData(img,0,0)}
+
+function shape(g){const p=new Path2D();
+ if(g==="B"){p.rect(58,118,184,212);return p}
+ if(g==="S"){p.moveTo(126,44);p.lineTo(174,44);p.lineTo(246,62);p.lineTo(286,126);p.lineTo(250,146);p.lineTo(240,128);p.lineTo(242,322);p.quadraticCurveTo(150,338,58,322);p.lineTo(60,128);p.lineTo(50,146);p.lineTo(14,126);p.lineTo(54,62);p.closePath();return p}
+ p.moveTo(118,40);p.quadraticCurveTo(150,70,182,40);p.lineTo(252,58);p.lineTo(294,130);p.lineTo(252,152);p.lineTo(248,330);p.lineTo(52,330);p.lineTo(48,152);p.lineTo(6,130);p.lineTo(48,58);p.closePath();return p}
+
+function drawGarment(c2,sc,ox,oy){const {c}=dyeColor();c2.save();c2.translate(ox,oy);c2.scale(sc,sc);
+ const sh=shape(S.g);
+ c2.save();c2.translate(4,6);c2.fillStyle="rgba(0,0,0,.12)";c2.fill(sh);c2.restore();
+ if(S.g==="B"){c2.lineWidth=12;c2.lineCap="round";c2.strokeStyle=`rgb(${c.map(v=>v*.92|0)})`;
+  for(const hx of[100,200]){c2.beginPath();c2.moveTo(hx-22,122);c2.bezierCurveTo(hx-24,40,hx+24,40,hx+22,122);c2.stroke()}}
+ c2.save();c2.clip(sh);c2.drawImage(off,0,0);
+ const gr=c2.createLinearGradient(0,0,FW,0);gr.addColorStop(0,"rgba(0,0,0,.08)");gr.addColorStop(.25,"rgba(255,255,255,.05)");gr.addColorStop(.75,"rgba(0,0,0,0)");gr.addColorStop(1,"rgba(0,0,0,.1)");c2.fillStyle=gr;c2.fillRect(0,0,FW,FH);
+ c2.restore();
+ c2.lineWidth=1.4;c2.strokeStyle="rgba(40,30,20,.45)";c2.stroke(sh);
+ c2.setLineDash([3,3]);c2.strokeStyle="rgba(40,30,20,.3)";
+ if(S.g==="T"){c2.beginPath();c2.moveTo(52,322);c2.lineTo(248,322);c2.moveTo(122,44);c2.quadraticCurveTo(150,76,178,44);c2.stroke()}
+ if(S.g==="S"){c2.beginPath();c2.moveTo(150,62);c2.lineTo(150,330);c2.stroke();c2.setLineDash([]);
+  c2.fillStyle="rgba(246,243,235,.9)";c2.beginPath();c2.moveTo(126,44);c2.lineTo(150,84);c2.lineTo(112,72);c2.closePath();c2.moveTo(174,44);c2.lineTo(150,84);c2.lineTo(188,72);c2.closePath();c2.fill();c2.stroke();
+  for(let b=100;b<320;b+=44){c2.beginPath();c2.arc(150,b,3,0,7);c2.fillStyle="#efe9dc";c2.fill();c2.stroke()}}
+ if(S.g==="B"){c2.beginPath();c2.moveTo(58,128);c2.lineTo(242,128);c2.stroke()}
+ c2.setLineDash([]);
+ if(S.logo){const lx=S.g==="B"?150:196,ly=S.g==="B"?226:108;c2.beginPath();c2.arc(lx,ly,15,0,7);c2.fillStyle="#1f4a35";c2.fill();c2.strokeStyle="#c9a45c";c2.lineWidth=2;c2.stroke();
+  c2.fillStyle="#f0dfb4";c2.font="700 15px 'LXGW WenKai TC',serif";c2.textAlign="center";c2.textBaseline="middle";c2.fillText("戴",lx,ly+1)}
+ c2.restore()}
+
+function draw(){renderFabric();ctx.clearRect(0,0,600,700);drawGarment(ctx,2,0,0);
+ const cx=S.x/100*600,cy=S.y/100*700;if(S.p!=="6"){ctx.save();ctx.strokeStyle="rgba(194,122,44,.9)";ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(cx,cy,12,0,7);ctx.moveTo(cx-20,cy);ctx.lineTo(cx-6,cy);ctx.moveTo(cx+6,cy);ctx.lineTo(cx+20,cy);ctx.moveTo(cx,cy-20);ctx.lineTo(cx,cy-6);ctx.moveTo(cx,cy+6);ctx.lineTo(cx,cy+20);ctx.stroke();ctx.restore()}}
+
+const nm=(l,k)=>l.find(o=>o.k===k).n;
+const DL=["淺染","淡","中等","深","濃染"],RL=["很規則","整齊","輕微","自然","隨性","狂野"];
+function code(){return`DJ-${S.g}${S.t}${S.m}${S.d}P${S.p}R${S.r}${S.logo?"L":""}-${String(S.x).padStart(2,"0")}${String(S.y).padStart(2,"0")}-${S.s.toString(36).toUpperCase()}`}
+function parse(c){const m=/^DJ-([TSB])([1-5])([NAF])([1-5])P([1-6])R([0-5])(L?)-(\d{2})(\d{2})-([0-9A-Z]+)$/i.exec(c.trim().toUpperCase());
+ if(!m)return null;return{g:m[1],t:m[2],m:m[3],d:+m[4],p:m[5],r:+m[6],logo:!!m[7],x:+m[8],y:+m[9],s:parseInt(m[10],36)}}
+function summary(){return`${nm(G,S.g)}・${nm(T,S.t)}・${nm(M,S.m)}・${DL[S.d-1]}・${nm(P,S.p)}`}
+
+let tm;function update(){for(const[id,k]of[["g","g"],["t","t"],["m","m"],["p","p"]])for(const b of $(id).children)b.setAttribute("aria-pressed",b.dataset.k===S[k]);
+ $("d").value=S.d;$("dv").textContent=DL[S.d-1];$("r").value=S.r;$("rv").textContent=RL[S.r];$("logo").checked=S.logo;
+ $("teaHint").textContent=T.find(o=>o.k===S.t).h+"。到店體驗時，可試喝同款茶的冷泡茶。";
+ $("code").textContent=code();$("cap").textContent=summary()+(S.p==="6"?"":"　｜　點布面可移動染色中心");
+ try{localStorage.setItem("teadye",JSON.stringify(S))}catch(e){}
+ cv.classList.add("busy");cancelAnimationFrame(tm);tm=requestAnimationFrame(()=>{draw();cv.classList.remove("busy")})}
+
+$("d").addEventListener("input",e=>{S.d=+e.target.value;update()});
+$("r").addEventListener("input",e=>{S.r=+e.target.value;update()});
+$("logo").addEventListener("change",e=>{S.logo=e.target.checked;update()});
+$("seed").addEventListener("click",()=>{S.s=1+Math.floor(Math.random()*1290);update()});
+$("reset").addEventListener("click",()=>{S={...DEF};update()});
+let drag=false;function pick(e){const b=cv.getBoundingClientRect();S.x=Math.round(Math.min(99,Math.max(0,(e.clientX-b.left)/b.width*100)));S.y=Math.round(Math.min(99,Math.max(0,(e.clientY-b.top)/b.height*100)));update()}
+cv.addEventListener("pointerdown",e=>{drag=true;cv.setPointerCapture(e.pointerId);pick(e)});
+cv.addEventListener("pointermove",e=>{if(drag)pick(e)});
+cv.addEventListener("pointerup",()=>drag=false);
+function toast(t){$("toast").textContent=t;setTimeout(()=>{if($("toast").textContent===t)$("toast").textContent=""},2500)}
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(code());toast("已複製設計編號")}catch(e){toast("無法自動複製，請手動選取編號")}});
+$("lf").addEventListener("submit",e=>{e.preventDefault();const v=parse($("li").value);if(!v){toast("編號格式不正確，請再確認一次");return}S={...DEF,...v};update();toast("已載入設計")});
+
+$("share").addEventListener("click",()=>{renderFabric();const c=document.createElement("canvas");c.width=1080;c.height=1350;const x=c.getContext("2d");
+ x.fillStyle="#1f4a35";x.fillRect(0,0,1080,1350);x.fillStyle="#f7f5ef";x.beginPath();x.roundRect(60,190,960,960,36);x.fill();
+ drawGarment(x,2.7,135,200);
+ x.fillStyle="#f2f7f3";x.font="700 60px 'LXGW WenKai TC',serif";x.textBaseline="alphabetic";x.fillText("把茶穿上身",64,110);
+ x.font="400 30px 'Noto Sans TC',sans-serif";x.globalAlpha=.85;x.fillText("DAIJI TEA CLUB｜戴記茶坊 三峽",64,156);x.globalAlpha=1;
+ x.font="500 30px 'Noto Sans TC',sans-serif";x.fillText(summary(),64,1215);
+ x.fillStyle="#e0a05a";x.font="700 36px ui-monospace,Menlo,monospace";x.fillText(code(),64,1270);
+ x.fillStyle="#f2f7f3";x.font="400 26px 'Noto Sans TC',sans-serif";x.fillText("#把茶穿上身　#戴記茶染　#TeaDyeClub",64,1316);
+ $("shot").src=c.toDataURL("image/png");$("dlg").showModal()});
+$("close").addEventListener("click",()=>$("dlg").close());
+
+update();
+if(document.fonts)document.fonts.ready.then(()=>update());
+}
+</script>
+</body>
+</html>
