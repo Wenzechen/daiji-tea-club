@@ -121,7 +121,7 @@ async function camera(){if(stream)stream.getTracks().forEach(t=>t.stop());
 // 遮罩畫布（縮小處理）與疊色畫布
 const mcv=document.createElement("canvas"),mctx=mcv.getContext("2d");
 const ocv=document.createElement("canvas"),octx=ocv.getContext("2d");
-let lastT=0;
+let lastT=0,prev=null,miss=0;
 function frame(now){if(!running)return;requestAnimationFrame(frame);
  if(vid.readyState<2||vid.currentTime===lastTs)return;lastTs=vid.currentTime;
  if(lastT){const dt=now-lastT;fps=fps?mix(fps,1000/dt,.1):1000/dt;if(Math.random()<.1)showCap()}lastT=now;
@@ -131,16 +131,19 @@ function frame(now){if(!running)return;requestAnimationFrame(frame);
  seg.segmentForVideo(vid,now,res=>{
   const cm=res.confidenceMasks&&res.confidenceMasks[CLOTHES];if(!cm){if(res.confidenceMasks)for(const c of res.confidenceMasks)c.close();return}
   const mw=cm.width,mh=cm.height,conf=cm.getAsFloat32Array();
-  // 取樣成最多 160 px 寬的小遮罩，同時找出衣服的範圍框
+  // 取樣成最多 160 px 寬的小遮罩，並與前一幀混合以減少閃爍
   const st=Math.max(1,Math.ceil(mw/160)),sw=Math.floor(mw/st),sh=Math.floor(mh/st);
-  if(mcv.width!==sw){mcv.width=sw;mcv.height=sh}
-  const md=mctx.createImageData(sw,sh),a=md.data;let x0=sw,y0=sh,x1=-1,y1=-1;
-  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const v=conf[(y*st)*mw+x*st];if(v<.3)continue;
-   a[(y*sw+x)*4+3]=sm(.35,.75,v)*255;if(v>.5){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+  if(mcv.width!==sw||!prev||prev.length!==sw*sh){mcv.width=sw;mcv.height=sh;prev=new Float32Array(sw*sh)}
+  const md=mctx.createImageData(sw,sh),a=md.data,colN=new Uint32Array(sw),rowN=new Uint32Array(sh);let n=0;
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const i=y*sw+x,v=prev[i]=mix(prev[i],conf[(y*st)*mw+x*st],.55);
+   if(v<.4)continue;a[i*4+3]=sm(.45,.8,v)*255;if(v>.55){colN[x]++;rowN[y]++;n++}}
   for(const c of res.confidenceMasks)c.close();
   mctx.putImageData(md,0,0);
-  if(x1>x0+4&&y1>y0+4){const fx=W/sw,fy=H/sh,nb={x0:x0*fx,y0:y0*fy,x1:(x1+1)*fx,y1:(y1+1)*fy};
-   box=box?{x0:mix(box.x0,nb.x0,.25),y0:mix(box.y0,nb.y0,.25),x1:mix(box.x1,nb.x1,.25),y1:mix(box.y1,nb.y1,.25)}:nb}else box=null;
+  // 用 5%–95% 分位數找範圍，忽略零星雜點；框只在明顯移動時才跟著動
+  const q=(arr,p)=>{let acc=0;const t=n*p;for(let i=0;i<arr.length;i++){acc+=arr[i];if(acc>=t)return i}return arr.length-1};
+  if(n>sw*sh*.02){const fx=W/sw,fy=H/sh,nb={x0:q(colN,.05)*fx,x1:(q(colN,.95)+1)*fx,y0:q(rowN,.05)*fy,y1:(q(rowN,.95)+1)*fy};
+   if(!box)box=nb;else{const tol=.06*Math.max(W,H);for(const k of["x0","y0","x1","y1"]){const dlt=nb[k]-box[k];if(Math.abs(dlt)>tol*.3)box[k]+=dlt*.15}}
+   miss=0}else if(++miss>15)box=null;
   if(!box)return;
   // 遮罩 × 花紋 → 以「相乘」疊到畫面上（由瀏覽器 GPU 合成）
   octx.globalCompositeOperation="source-over";octx.clearRect(0,0,W,H);octx.imageSmoothingEnabled=true;octx.drawImage(mcv,0,0,W,H);
@@ -151,7 +154,7 @@ $("go").addEventListener("click",async()=>{
  if(!navigator.mediaDevices?.getUserMedia){msg("這個瀏覽器不支援相機，請用手機的 Chrome 或 Safari，並確認網址是 https 開頭");return}
  try{$("go").disabled=true;$("go").textContent="啟動中…";await init();await camera();$("start").remove();running=true;requestAnimationFrame(frame);msg("站遠一點，讓上半身入鏡")}
  catch(e){$("go").disabled=false;$("go").textContent="再試一次";msg(e.name==="NotAllowedError"?"需要允許使用相機才能試穿":"啟動失敗："+(e.message||e))}});
-$("flip").addEventListener("click",async()=>{facing=facing==="user"?"environment":"user";box=null;try{await camera()}catch(e){msg("無法切換鏡頭")}});
+$("flip").addEventListener("click",async()=>{facing=facing==="user"?"environment":"user";box=null;prev=null;try{await camera()}catch(e){msg("無法切換鏡頭")}});
 $("seed").addEventListener("click",()=>{S.s=1+Math.floor(Math.random()*1290);settings()});
 $("deep").addEventListener("click",()=>{S.d=S.d%5+1;settings()});
 $("lf").addEventListener("submit",e=>{e.preventDefault();const m=/^DJ-[TSB]([1-5])([NAF])([1-5])P([1-6])R([0-5])L?-\d{4}-([0-9A-Z]+)$/i.exec($("li").value.trim().toUpperCase());
